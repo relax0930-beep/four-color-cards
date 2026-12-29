@@ -20,6 +20,8 @@
     speed: 'normal',
     showHints: true,
     sound: true,
+    music: true,
+    musicVolume: 50,
     sortMode: 'group',
   };
 
@@ -818,7 +820,18 @@
     UI.renderWelcomeFan();
     UI.renderRulesTab('intro');
     Sound.setEnabled(prefs.sound);
+    Sound.setMusicVolume((Number.isFinite(prefs.musicVolume) ? prefs.musicVolume : 50) / 100);
+    Sound.setMusicEnabled(prefs.music !== false);
     syncSettingsUI();
+
+    // Unlock Web Audio BGM gracefully on first user gesture
+    const unlockOnce = () => {
+      Sound.unlock();
+      document.removeEventListener('pointerdown', unlockOnce);
+      document.removeEventListener('keydown', unlockOnce);
+    };
+    document.addEventListener('pointerdown', unlockOnce, { passive: true });
+    document.addEventListener('keydown', unlockOnce, { passive: true });
 
     // Welcome mode pills
     document.querySelectorAll('.mode-pill').forEach((btn) => {
@@ -914,6 +927,24 @@
     document.getElementById('btnToggleSound').addEventListener('click', () => {
       toggleSound();
     });
+    document.getElementById('settingMusicToggle').addEventListener('click', () => {
+      toggleMusic();
+    });
+    document.getElementById('btnToggleMusic').addEventListener('click', () => {
+      toggleMusic();
+    });
+    document.getElementById('settingMusicVolume').addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      prefs.musicVolume = Number.isFinite(val) ? val : 50;
+      Sound.setMusicVolume(prefs.musicVolume / 100);
+      if (prefs.musicVolume > 0 && !prefs.music) {
+        prefs.music = true;
+        Sound.unlock();
+        Sound.setMusicEnabled(true);
+      }
+      savePrefs();
+      syncSettingsUI();
+    });
 
     // Hand toolbar
     document.getElementById('btnSortColor').addEventListener('click', () => {
@@ -969,7 +1000,25 @@
     if (prefs.sound) Sound.playClick();
   }
 
+  function toggleMusic() {
+    prefs.music = !prefs.music;
+    if (prefs.music) {
+      Sound.unlock();
+    }
+    Sound.setMusicEnabled(prefs.music);
+    savePrefs();
+    syncSettingsUI();
+    if (prefs.sound) Sound.playClick();
+  }
+
   function syncSettingsUI() {
+    const musicOn = prefs.music !== false;
+    const vol = Number.isFinite(prefs.musicVolume) ? prefs.musicVolume : 50;
+    document.getElementById('btnToggleMusic').textContent = musicOn ? '音樂：開' : '音樂：關';
+    document.getElementById('settingMusicToggle').textContent = musicOn ? '開啟' : '關閉';
+    document.getElementById('settingMusicToggle').classList.toggle('active', musicOn);
+    document.getElementById('settingMusicVolume').value = String(vol);
+    document.getElementById('settingMusicVolumeVal').textContent = `${vol}%`;
     document.getElementById('btnToggleSound').textContent = prefs.sound ? '音效：開' : '音效：關';
     document.getElementById('settingSoundToggle').textContent = prefs.sound ? '開啟' : '關閉';
     document.getElementById('settingSoundToggle').classList.toggle('active', prefs.sound);

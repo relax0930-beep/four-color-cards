@@ -35,6 +35,7 @@
       <div class="topbar-actions">
         <button class="btn btn-tut-sm" id="btnStartTutorialTop" type="button">新手教學</button>
         <button class="btn btn-guide" id="btnOpenRules" type="button">玩法說明</button>
+        <button class="btn btn-ghost" id="btnToggleMusic" type="button" title="背景音樂開關">音樂：開</button>
         <button class="btn btn-ghost" id="btnToggleSound" type="button" title="音效開關">音效：開</button>
         <button class="btn btn-ghost" id="btnOpenSettings" type="button" title="遊戲設定">設定</button>
         <button class="btn btn-coral" id="btnNewGame" type="button">新開局</button>
@@ -305,6 +306,23 @@
               <p>標記孤張建議打出，並自動顯示聽牌</p>
             </div>
             <button class="toggle-btn active" id="settingHintToggle" type="button">開啟</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>背景音樂</strong>
+              <p>溫潤古箏五聲音階茶樓配樂</p>
+            </div>
+            <button class="toggle-btn active" id="settingMusicToggle" type="button">開啟</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>音樂音量</strong>
+              <p>調整背景音樂大小（不影響音效）</p>
+            </div>
+            <div class="volume-control">
+              <input class="volume-slider" id="settingMusicVolume" type="range" min="0" max="100" step="5" value="50" aria-label="音樂音量" />
+              <span class="volume-value" id="settingMusicVolumeVal">50%</span>
+            </div>
           </div>
           <div class="setting-row">
             <div>
