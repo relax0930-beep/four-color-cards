@@ -10,6 +10,7 @@
 
   // BGM audio graph nodes
   let bgmMaster = null;
+  let bgmComp = null;
   let bgmDry = null;
   let bgmDelay = null;
   let bgmDelayFilter = null;
@@ -105,11 +106,24 @@
   function setupBgmGraph(ac) {
     bgmMaster = ac.createGain();
     bgmMaster.gain.value = 0.0001;
-    bgmMaster.connect(ac.destination);
+
+    // Gentle compressor so the music sounds warm, clear, and never clips
+    if (ac.createDynamicsCompressor) {
+      bgmComp = ac.createDynamicsCompressor();
+      bgmComp.threshold.value = -12;
+      bgmComp.knee.value = 14;
+      bgmComp.ratio.value = 4;
+      bgmComp.attack.value = 0.01;
+      bgmComp.release.value = 0.18;
+      bgmMaster.connect(bgmComp);
+      bgmComp.connect(ac.destination);
+    } else {
+      bgmMaster.connect(ac.destination);
+    }
 
     // Dry bus
     bgmDry = ac.createGain();
-    bgmDry.gain.value = 0.92;
+    bgmDry.gain.value = 0.94;
     bgmDry.connect(bgmMaster);
 
     // Soft wooden tea-house echo
@@ -118,13 +132,13 @@
 
     bgmDelayFilter = ac.createBiquadFilter();
     bgmDelayFilter.type = 'lowpass';
-    bgmDelayFilter.frequency.value = 1850;
+    bgmDelayFilter.frequency.value = 1950;
 
     bgmFeedback = ac.createGain();
-    bgmFeedback.gain.value = 0.24;
+    bgmFeedback.gain.value = 0.26;
 
     bgmDelayGain = ac.createGain();
-    bgmDelayGain.gain.value = 0.26;
+    bgmDelayGain.gain.value = 0.3;
 
     bgmDry.connect(bgmDelay);
     bgmDelay.connect(bgmDelayFilter);
@@ -136,7 +150,7 @@
 
   function targetBgmGain() {
     if (!musicEnabled || tabHidden) return 0.0001;
-    const base = Math.max(0, Math.min(1, musicVolume)) * 0.26;
+    const base = Math.max(0, Math.min(1, musicVolume)) * 0.68;
     const scaled = isDucked ? base * 0.24 : base;
     return Math.max(0.0001, scaled);
   }
@@ -147,7 +161,8 @@
     const target = targetBgmGain();
     const dur = rampSec != null ? rampSec : 0.22;
     bgmMaster.gain.cancelScheduledValues(now);
-    bgmMaster.gain.setValueAtTime(Math.max(0.0001, bgmMaster.gain.value), now);
+    const cur = bgmMaster.gain.value;
+    bgmMaster.gain.setValueAtTime(Math.max(0.0001, Number.isFinite(cur) ? cur : 0.0001), now);
     bgmMaster.gain.linearRampToValueAtTime(target, now + dur);
   }
 
@@ -252,18 +267,18 @@
   // ================= BGM INSTRUMENTS =================
   function playGuzheng(freq, time, dur, velocity, graceFreq) {
     if (!ctx || !bgmDry) return;
-    const vol = (velocity || 0.7) * 0.26;
+    const vol = (velocity || 0.7) * 0.44;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, time);
-    filter.frequency.exponentialRampToValueAtTime(680, time + Math.max(0.28, dur * 0.85));
+    filter.frequency.setValueAtTime(2800, time);
+    filter.frequency.exponentialRampToValueAtTime(860, time + Math.max(0.28, dur * 0.85));
     filter.Q.value = 1.2;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
     env.gain.linearRampToValueAtTime(vol, time + 0.012);
-    env.gain.exponentialRampToValueAtTime(vol * 0.42, time + 0.16);
-    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.48);
+    env.gain.exponentialRampToValueAtTime(vol * 0.46, time + 0.16);
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.5);
 
     // Main string (warm triangle)
     const osc1 = ctx.createOscillator();
@@ -297,7 +312,7 @@
 
   function playArp(freq, time, velocity) {
     if (!ctx || !bgmDry) return;
-    const vol = (velocity || 0.35) * 0.14;
+    const vol = (velocity || 0.35) * 0.26;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const env = ctx.createGain();
@@ -367,8 +382,8 @@
     filter.frequency.value = 1400;
 
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(0.075, time + 0.45);
-    env.gain.setValueAtTime(0.075, time + Math.max(0.5, dur - 0.55));
+    env.gain.linearRampToValueAtTime(0.16, time + 0.45);
+    env.gain.setValueAtTime(0.16, time + Math.max(0.5, dur - 0.55));
     env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.25);
 
     osc.connect(filter);
@@ -391,7 +406,7 @@
     osc.frequency.setValueAtTime(accent ? 690 : 540, time);
     osc.frequency.exponentialRampToValueAtTime(accent ? 440 : 350, time + 0.038);
 
-    const vol = accent ? 0.042 : 0.025;
+    const vol = accent ? 0.11 : 0.07;
     env.gain.setValueAtTime(0.0001, time);
     env.gain.linearRampToValueAtTime(vol, time + 0.004);
     env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
@@ -473,13 +488,17 @@
     const ac = createRawContext();
     if (!ac) return;
 
+    startMusicLoop(ac);
     if (ac.state === 'suspended') {
       ac.resume().then(() => {
-        if (musicEnabled && !tabHidden) startMusicLoop(ac);
+        if (musicEnabled && !tabHidden) {
+          startMusicLoop(ac);
+          nextStepTime = ac.currentTime + 0.05;
+          updateBgmGain(0.45);
+          schedulerTick();
+        }
       }).catch(() => {});
-      return;
     }
-    startMusicLoop(ac);
   }
 
   function startMusicLoop(ac) {
@@ -488,11 +507,15 @@
       return;
     }
     bgmRunning = true;
-    nextStepTime = ac.currentTime + 0.08;
-    updateBgmGain(0.9);
+    nextStepTime = ac.currentTime + 0.05;
+    updateBgmGain(0.45);
     if (bgmTimer) clearInterval(bgmTimer);
     bgmTimer = setInterval(schedulerTick, SCHED_INTERVAL_MS);
     schedulerTick();
+  }
+
+  function isMusicPlaying() {
+    return bgmRunning && !!ctx && ctx.state === 'running' && musicEnabled && !tabHidden;
   }
 
   function stopMusic() {
@@ -569,6 +592,7 @@
     isEnabled,
     setMusicEnabled,
     isMusicEnabled,
+    isMusicPlaying,
     setMusicVolume,
     getMusicVolume,
     unlock,

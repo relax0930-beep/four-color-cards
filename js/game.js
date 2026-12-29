@@ -824,14 +824,15 @@
     Sound.setMusicEnabled(prefs.music !== false);
     syncSettingsUI();
 
-    // Unlock Web Audio BGM gracefully on first user gesture
-    const unlockOnce = () => {
+    // Unlock Web Audio BGM reliably across desktop & iOS/Android browsers
+    const ensureUnlock = () => {
+      if (prefs.music === false) return;
+      if (Sound.isMusicPlaying && Sound.isMusicPlaying()) return;
       Sound.unlock();
-      document.removeEventListener('pointerdown', unlockOnce);
-      document.removeEventListener('keydown', unlockOnce);
     };
-    document.addEventListener('pointerdown', unlockOnce, { passive: true });
-    document.addEventListener('keydown', unlockOnce, { passive: true });
+    ['click', 'touchend', 'pointerdown', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, ensureUnlock, { passive: true });
+    });
 
     // Welcome mode pills
     document.querySelectorAll('.mode-pill').forEach((btn) => {
@@ -845,8 +846,14 @@
       });
     });
 
-    document.getElementById('btnStartGame').addEventListener('click', () => startRound(false, 0));
-    document.getElementById('btnStartTutorial').addEventListener('click', () => startTutorial());
+    document.getElementById('btnStartGame').addEventListener('click', () => {
+      Sound.unlock();
+      startRound(false, 0);
+    });
+    document.getElementById('btnStartTutorial').addEventListener('click', () => {
+      Sound.unlock();
+      startTutorial();
+    });
     document.getElementById('btnStartTutorialTop').addEventListener('click', () => startTutorial());
     document.getElementById('btnRulesStartTutorial').addEventListener('click', () => startTutorial());
     document.getElementById('btnSkipTutorial').addEventListener('click', () => startRound(false, 0));
